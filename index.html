@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task Board — Lancio Maglia + Felpa</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #e2e0d8;
+    --border-strong: #c8c5ba;
+    --text: #1a1917;
+    --text-muted: #6b6860;
+    --text-faint: #9e9b94;
+    --urgente: #c0392b;
+    --urgente-bg: #fdf0ef;
+    --urgente-border: #f0c4c0;
+    --short-bg: #eef7ee;
+    --short-border: #b8ddb8;
+    --short-text: #2d6e2d;
+    --long-bg: #fdf6e8;
+    --long-border: #f0d98a;
+    --long-text: #7a5a00;
+    --new-bg: #eef2fc;
+    --new-border: #b8c8f0;
+    --new-text: #2a4a9e;
+    --inCorso: #b45309;
+    --inCorso-bg: #fffbeb;
+    --inCorso-border: #fcd34d;
+    --done-color: #2d6e2d;
+    --accent: #1a1917;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 0 0 80px; }
+
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 24px 32px; position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .header-left h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-left p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+  .deadline-pill { background: var(--urgente-bg); border: 1px solid var(--urgente-border); color: var(--urgente); font-size: 12px; font-weight: 500; padding: 6px 12px; border-radius: 20px; }
+
+  .stats-bar { display: flex; gap: 12px; padding: 16px 32px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+  .stat { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+  .stat strong { font-weight: 600; font-size: 15px; }
+  .stat strong.c-done { color: var(--done-color); }
+  .stat strong.c-inCorso { color: var(--inCorso); }
+  .stat strong.c-urgente { color: var(--urgente); }
+  .stat strong.c-default { color: var(--text); }
+  .stat-divider { width: 1px; height: 20px; background: var(--border); }
+
+  .progress-wrap { padding: 12px 32px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+  .progress-track { flex: 1; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; position: relative; }
+  .progress-fill-done { position: absolute; left: 0; top: 0; height: 100%; background: var(--done-color); border-radius: 99px; transition: width 0.4s ease; }
+  .progress-fill-inCorso { position: absolute; top: 0; height: 100%; background: var(--inCorso-border); border-radius: 99px; transition: width 0.4s ease, left 0.4s ease; }
+  .progress-label { font-size: 12px; color: var(--text-muted); min-width: 36px; text-align: right; }
+
+  .progress-legend { padding: 8px 32px 12px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; gap: 16px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  .filters { padding: 16px 32px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .filter-label { font-size: 12px; color: var(--text-faint); font-weight: 500; margin-right: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .filter-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 13px; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: all 0.15s; }
+  .filter-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .filter-btn.active-inCorso { background: var(--inCorso); color: #fff; border-color: var(--inCorso); }
+
+  main { padding: 28px 32px; max-width: 860px; }
+
+  .section { margin-bottom: 32px; }
+  .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .section-icon { font-size: 18px; }
+  .section-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .section-meta { font-size: 12px; color: var(--text-faint); margin-left: auto; }
+
+  .add-task-row { display: flex; gap: 8px; margin-top: 10px; }
+  .add-task-row input { flex: 1; padding: 9px 12px; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 13px; background: var(--surface); color: var(--text); outline: none; transition: border-color 0.15s; }
+  .add-task-row input:focus { border-color: var(--accent); border-style: solid; }
+  .add-task-row input::placeholder { color: var(--text-faint); }
+  .add-task-row select { padding: 9px 10px; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 13px; background: var(--surface); color: var(--text-muted); outline: none; cursor: pointer; }
+  .add-task-row select:focus { border-color: var(--accent); border-style: solid; }
+  .btn-add { padding: 9px 16px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: opacity 0.15s; }
+  .btn-add:hover { opacity: 0.85; }
+
+  /* TASK CARD */
+  .task-card { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid transparent; border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 8px; transition: border-color 0.15s, opacity 0.2s; display: flex; flex-direction: column; gap: 8px; }
+  .task-card:hover { border-color: var(--border-strong); }
+  .task-card.completed { opacity: 0.4; border-left-color: var(--done-color); }
+  .task-card.in-corso { border-left-color: var(--inCorso); background: var(--inCorso-bg); }
+
+  .task-row { display: flex; align-items: flex-start; gap: 12px; }
+
+  /* 3-STATE CHECKBOX */
+  .task-checkbox {
+    width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--border-strong);
+    flex-shrink: 0; margin-top: 1px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; font-size: 12px; font-weight: 700; user-select: none;
+    position: relative;
+  }
+  .task-checkbox[data-status="todo"]    { background: #fff; border-color: var(--border-strong); color: transparent; }
+  .task-checkbox[data-status="todo"]:hover { border-color: var(--inCorso); }
+  .task-checkbox[data-status="inCorso"] { background: var(--inCorso-bg); border-color: var(--inCorso); color: var(--inCorso); font-size: 10px; }
+  .task-checkbox[data-status="done"]    { background: var(--done-color); border-color: var(--done-color); color: #fff; }
+
+  /* hover tooltip */
+  .task-checkbox::after { content: attr(data-hint); position: absolute; bottom: 115%; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; font-size: 10px; font-weight: 400; padding: 3px 8px; border-radius: 4px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+  .task-checkbox:hover::after { opacity: 1; }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-title-text { font-size: 14px; line-height: 1.5; color: var(--text); font-weight: 500; }
+  .task-title-text.crossed { text-decoration: line-through; color: var(--text-faint); }
+  .task-title-text.in-corso-text { color: var(--inCorso); }
+
+  /* IN CORSO pill */
+  .in-corso-label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--inCorso); background: var(--inCorso-bg); border: 1px solid var(--inCorso-border); padding: 2px 8px; border-radius: 20px; margin-left: 8px; vertical-align: middle; }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--inCorso); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+  .task-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .btn-delete { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-faint); font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; line-height: 1; }
+  .btn-delete:hover { background: var(--urgente-bg); border-color: var(--urgente-border); color: var(--urgente); }
+
+  .task-badges { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 34px; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 20px; border: 1px solid transparent; }
+  .badge-urgente { background: var(--urgente-bg); border-color: var(--urgente-border); color: var(--urgente); }
+  .badge-short   { background: var(--short-bg);   border-color: var(--short-border);   color: var(--short-text); }
+  .badge-long    { background: var(--long-bg);     border-color: var(--long-border);     color: var(--long-text); }
+  .badge-new     { background: var(--new-bg);      border-color: var(--new-border);      color: var(--new-text); }
+  .badge-deadline { background: #f5f4f0; border-color: var(--border-strong); color: var(--text-muted); }
+
+  .subtasks-toggle { font-size: 12px; color: var(--text-faint); cursor: pointer; padding-left: 34px; user-select: none; }
+  .subtasks-toggle:hover { color: var(--text-muted); }
+  .subtasks-list { padding-left: 34px; border-left: 2px solid var(--border); margin-left: 11px; display: none; }
+  .subtasks-list.open { display: block; }
+  .subtask-item { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0 5px 12px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+  .sub-checkbox { width: 14px; height: 14px; border: 1.5px solid var(--border-strong); border-radius: 3px; flex-shrink: 0; margin-top: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .sub-checkbox.checked { background: var(--done-color); border-color: var(--done-color); }
+  .sub-checkbox.checked::after { content: '✓'; font-size: 9px; color: white; font-weight: 600; }
+  .subtask-text.crossed { text-decoration: line-through; color: var(--text-faint); }
+
+  .add-subtask-row { display: flex; gap: 6px; padding: 6px 0 4px 12px; }
+  .add-subtask-row input { flex: 1; padding: 6px 10px; border: 1px dashed var(--border-strong); border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 12px; background: var(--bg); color: var(--text); outline: none; }
+  .add-subtask-row input:focus { border-style: solid; border-color: var(--accent); }
+  .add-subtask-row input::placeholder { color: var(--text-faint); }
+  .btn-add-sub { padding: 6px 10px; background: var(--accent); color: #fff; border: none; border-radius: 6px; font-family: 'DM Sans', sans-serif; font-size: 12px; cursor: pointer; font-weight: 500; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text-faint); font-size: 14px; border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); }
+
+  @media (max-width: 600px) {
+    header, .stats-bar, .filters, main, .progress-wrap, .progress-legend { padding-left: 16px; padding-right: 16px; }
+    .add-task-row { flex-wrap: wrap; }
+    .add-task-row select { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Task Board</h1>
+    <p>Lancio maglia + felpa — organizzazione sito e social</p>
+  </div>
+  <div class="deadline-pill">⚠ Deadline: 15 giugno</div>
+</header>
+
+<div class="stats-bar">
+  <div class="stat"><strong class="c-default" id="stat-total">0</strong> totali</div>
+  <div class="stat-divider"></div>
+  <div class="stat"><strong class="c-inCorso" id="stat-inCorso">0</strong> in corso</div>
+  <div class="stat-divider"></div>
+  <div class="stat"><strong class="c-done" id="stat-done">0</strong> completate</div>
+  <div class="stat-divider"></div>
+  <div class="stat"><strong class="c-urgente" id="stat-urgent">0</strong> urgenti</div>
+  <div class="stat-divider"></div>
+  <div class="stat"><strong class="c-default" id="stat-remaining">0</strong> da fare</div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-track">
+    <div class="progress-fill-done" id="progress-done" style="width:0%"></div>
+    <div class="progress-fill-inCorso" id="progress-inCorso" style="width:0%;left:0%"></div>
+  </div>
+  <div class="progress-label" id="progress-label">0%</div>
+</div>
+
+<div class="progress-legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--done-color)"></div> Completate</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--inCorso-border)"></div> In corso</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--border)"></div> Da fare</div>
+</div>
+
+<div class="filters">
+  <span class="filter-label">Filtra</span>
+  <button class="filter-btn active" onclick="setFilter('all',this)">Tutte</button>
+  <button class="filter-btn" onclick="setFilter('inCorso',this)">▶ In corso</button>
+  <button class="filter-btn" onclick="setFilter('sito',this)">🌐 Sito</button>
+  <button class="filter-btn" onclick="setFilter('social',this)">📱 Social</button>
+  <button class="filter-btn" onclick="setFilter('newsletter',this)">✉️ Newsletter</button>
+  <button class="filter-btn" onclick="setFilter('generale',this)">⚙️ Generale</button>
+  <button class="filter-btn" onclick="setFilter('urgente',this)">🔴 Urgenti</button>
+  <button class="filter-btn" onclick="setFilter('short',this)">Breve periodo</button>
+  <button class="filter-btn" onclick="setFilter('long',this)">Lungo periodo</button>
+</div>
+
+<main id="main"></main>
+
+<script>
+const SECTIONS=[
+  {id:'sito',icon:'🌐',label:'Sito web / E-commerce'},
+  {id:'social',icon:'📱',label:'Social media'},
+  {id:'newsletter',icon:'✉️',label:'Newsletter'},
+  {id:'generale',icon:'⚙️',label:'Operativo / Generale'},
+];
+
+const DEFAULT_TASKS=[
+  {id:'s1',section:'sito',title:'Caricamento maglia + felpa: creare scheda prodotto completa',priority:'urgente',term:'short',deadline:'Entro 15/06',status:'todo',subtasks:[
+    {text:'Scegliere e caricare foto prodotto (almeno 5-6 angolazioni)',done:false},
+    {text:'Scrivere nome e descrizione coinvolgente',done:false},
+    {text:'Assegnare tag SEO pertinenti',done:false},
+    {text:'Impostare prezzo e varianti (taglia, colore)',done:false},
+    {text:'Verificare anteprima mobile e desktop',done:false},
+    {text:'Attivare prodotto sulla homepage',done:false},
+  ]},
+  {id:'s2',section:'sito',title:'Creare sezione o elemento visivo in homepage che dia visibilità al lancio',priority:'urgente',term:'short',deadline:'16/06',status:'todo',subtasks:[
+    {text:'Scegliere nome/titolo per la grafica del lancio',done:false},
+    {text:'Creare banner o hero section dedicata',done:false},
+    {text:'Aggiungere CTA chiaro (acquista ora, scopri la collezione)',done:false},
+  ]},
+  {id:'s3',section:'sito',title:'Verificare e completare le collezioni Shopify (categorie, tag, foto, anteprime)',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Controllare che ogni prodotto abbia almeno una foto di anteprima',done:false},
+    {text:'Verificare coerenza dei tag in tutte le categorie',done:false},
+    {text:'Assicurarsi che le collezioni siano ben definite e navigabili',done:false},
+  ]},
+  {id:'s4',section:'sito',title:'Analizzare siti concorrenti per migliorare organizzazione e chiarezza dei prodotti',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Selezionare 3-5 siti di riferimento nel settore',done:false},
+    {text:'Annotare struttura di navigazione e categorie',done:false},
+    {text:'Elencare 3-5 miglioramenti applicabili al proprio sito',done:false},
+  ]},
+  {id:'s5',section:'sito',title:'Controllare il sito in modo sistematico (link rotti, errori, sezioni obsolete)',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Testare navigazione da mobile',done:false},
+    {text:'Verificare funzionamento del checkout',done:false},
+    {text:'Controllare pagine statiche (chi siamo, contatti, faq)',done:false},
+    {text:'Rimuovere o aggiornare riferimenti obsoleti (es. fiera di Berlino)',done:false},
+  ]},
+  {id:'s6',section:'sito',title:'Revisione completa descrizioni prodotti, foto e tag per tutti gli articoli',priority:'',term:'long',status:'todo',subtasks:[
+    {text:'Creare template standard per le descrizioni',done:false},
+    {text:'Ottimizzare testi in ottica SEO',done:false},
+    {text:'Aggiornare o sostituire foto di bassa qualità',done:false},
+    {text:'Verificare coerenza dei tag tra tutti i prodotti',done:false},
+  ]},
+  {id:'s7',section:'sito',title:'Sistemare e ottimizzare il sito in generale (UI, UX, contenuti)',priority:'',term:'long',status:'todo',subtasks:[
+    {text:'Valutare velocità di caricamento (PageSpeed)',done:false},
+    {text:'Migliorare struttura di navigazione se necessario',done:false},
+    {text:'Aggiornare sezione "about" e storytelling del brand',done:false},
+  ]},
+  {id:'s8',section:'sito',title:'Raccogliere e gestire le recensioni prodotti',priority:'new',term:'long',status:'todo',subtasks:[
+    {text:'Scegliere strumento per raccolta recensioni (Klaviyo, Judge.me, ecc.)',done:false},
+    {text:'Impostare email automatica post-acquisto per richiedere recensione',done:false},
+    {text:'Mostrare recensioni in modo visibile sulle schede prodotto',done:false},
+  ]},
+  {id:'so1',section:'social',title:'Screening completo del materiale su Google Drive per scegliere cosa usare',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Classificare i contenuti per tipologia (foto, video, reel, ecc.)',done:false},
+    {text:'Segnare quelli approvati per la pubblicazione',done:false},
+    {text:'Creare cartella "da pubblicare" con materiale selezionato',done:false},
+  ]},
+  {id:'so2',section:'social',title:'Creare piano editoriale social (almeno 4 settimane)',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Definire frequenza di pubblicazione per canale (IG, TikTok, YouTube)',done:false},
+    {text:'Pianificare contenuti legati al lancio maglia + felpa',done:false},
+    {text:'Inserire ricorrenze, eventi o festività utili',done:false},
+    {text:'Usare un tool (Notion, Google Sheet, Later, ecc.) per gestire il calendario',done:false},
+  ]},
+  {id:'so3',section:'social',title:'Postare scheda tecnica maglia/felpa + intervista Andrea',priority:'urgente',term:'short',deadline:'Entro lancio 15-16/06',status:'todo',subtasks:[
+    {text:'Formattare la scheda tecnica in modo visivo per IG',done:false},
+    {text:'Decidere formato intervista (reel, carosello, storia)',done:false},
+    {text:'Programmare uscita in linea con il lancio prodotto',done:false},
+  ]},
+  {id:'so4',section:'social',title:'Riorganizzare le storie in evidenza su Instagram',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Valutare quali highlights tenere, aggiornare o eliminare',done:false},
+    {text:'Creare nuove copertine graficamente coerenti',done:false},
+    {text:'Aggiungere highlight dedicata al lancio nuova maglia',done:false},
+  ]},
+  {id:'so5',section:'social',title:'Verificare se la pagina IG è in target con il pubblico desiderato',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Analizzare dati demografici degli attuali follower',done:false},
+    {text:'Usare tool di analisi (Metricool, Iconosquare, Later Insights)',done:false},
+    {text:'Confrontare il tone of voice e i contenuti con i competitor',done:false},
+  ]},
+  {id:'so6',section:'social',title:'Riorganizzare le copertine del canale YouTube',priority:'',term:'short',status:'todo',subtasks:[
+    {text:'Scegliere template grafico coerente con il brand',done:false},
+    {text:'Aggiornare le thumbnail dei video principali',done:false},
+    {text:'Verificare titoli e descrizioni video per SEO YouTube',done:false},
+  ]},
+  {id:'so7',section:'social',title:'Idee contenuti creativi per il lancio maglia: foto e video da realizzare',priority:'urgente',term:'short',deadline:'Entro 15/06',status:'todo',subtasks:[
+    {text:"Scatto: lanciare la maglia in aria (movimento, dinamismo)",done:false},
+    {text:"Scatto: maglia adagiata sull'acqua (texture e materiale)",done:false},
+    {text:'Reel: unboxing o reveal della maglia + felpa',done:false},
+    {text:'Video: confronto materiali con jersey UCI WorldTour (UAE, ecc.)',done:false},
+    {text:'Contenuto: "dietro le quinte" del processo di creazione',done:false},
+  ]},
+  {id:'so8',section:'social',title:'Valutare apertura e gestione di TikTok + eventuale TikTok Shop',priority:'',term:'long',status:'todo',subtasks:[
+    {text:'Analizzare se il target è presente su TikTok',done:false},
+    {text:'Studiare i competitor su TikTok',done:false},
+    {text:'Definire formato e stile dei contenuti per TikTok',done:false},
+    {text:'Valutare requisiti e opportunità del TikTok Shop',done:false},
+  ]},
+  {id:'so9',section:'social',title:'Mappare influencer e personaggi forti della pesca (Italia e estero) per collaborazioni',priority:'new',term:'long',status:'todo',subtasks:[
+    {text:'Creare lista di profili con follower, engagement e contatti',done:false},
+    {text:'Dividere per nicchia (pesca sportiva, spinning, mare, ecc.)',done:false},
+    {text:'Definire tipologia di collaborazione (gifting, paid, ambassadorship)',done:false},
+    {text:"Impostare email/DM template per l'outreach",done:false},
+  ]},
+  {id:'so10',section:'social',title:'Creare contenuti che evidenzino i materiali premium usati',priority:'new',term:'long',status:'todo',subtasks:[]},
+  {id:'n1',section:'newsletter',title:'Definire la strategia newsletter (piattaforma, frequenza, segmenti)',priority:'new',term:'long',status:'todo',subtasks:[
+    {text:'Scegliere piattaforma (Klaviyo, Mailchimp, ecc.)',done:false},
+    {text:'Definire lista iniziale e modalità di raccolta contatti',done:false},
+    {text:'Impostare flusso di benvenuto automatico',done:false},
+    {text:'Pianificare invii mensili o bisettimanali',done:false},
+  ]},
+  {id:'n2',section:'newsletter',title:'Creare flusso email automatico post-acquisto',priority:'new',term:'long',status:'todo',subtasks:[
+    {text:'Email di conferma ordine personalizzata',done:false},
+    {text:'Email di follow-up a 7 giorni con richiesta recensione',done:false},
+    {text:'Email di upsell/cross-sell dopo 14 giorni',done:false},
+  ]},
+  {id:'n3',section:'newsletter',title:'Newsletter di lancio per maglia + felpa',priority:'urgente',term:'short',deadline:'Entro 15/06',status:'todo',subtasks:[
+    {text:'Scrivere copy della newsletter di lancio',done:false},
+    {text:'Aggiungere immagini prodotto e link diretto al prodotto',done:false},
+    {text:'Testare email su mobile e desktop prima dell\'invio',done:false},
+  ]},
+  {id:'g1',section:'generale',title:'Monitorare le analytics di sito e social con cadenza settimanale',priority:'new',term:'short',status:'todo',subtasks:[
+    {text:'Definire KPI da tracciare (traffico sito, tasso conversione, engagement rate)',done:false},
+    {text:'Creare report settimanale semplice (anche su Google Sheet)',done:false},
+    {text:'Confrontare dati pre/post lancio maglia',done:false},
+  ]},
+];
+
+function migrate(arr){
+  return arr.map(t=>{
+    if(!t.status) t.status = t.done?'done':'todo';
+    delete t.done;
+    return t;
+  });
+}
+
+// ─── FIREBASE CONFIG ──────────────────────────────────────
+const FIREBASE_URL = 'https://calendario-mattia-44023-default-rtdb.europe-west1.firebasedatabase.app/taskboard.json';
+
+let tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+let subOpen={};
+let activeFilter='all';
+
+async function loadTasks() {
+  try {
+    const res = await fetch(FIREBASE_URL);
+    const saved = await res.json();
+    if (saved && Array.isArray(saved)) {
+      tasks = migrate(saved);
+    } else {
+      tasks = migrate(JSON.parse(JSON.stringify(DEFAULT_TASKS)));
+    }
+  } catch(e) {
+    tasks = migrate(JSON.parse(JSON.stringify(DEFAULT_TASKS)));
+  }
+  render();
+}
+
+async function save() {
+  try {
+    await fetch(FIREBASE_URL, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(tasks)
+    });
+  } catch(e) {
+    console.error('Salvataggio fallito', e);
+  }
+}
+function uid(){return 'task_'+Date.now()+'_'+Math.random().toString(36).slice(2,7);}
+
+function cycleStatus(id){
+  const t=tasks.find(t=>t.id===id);
+  if(!t)return;
+  const cycle={todo:'inCorso',inCorso:'done',done:'todo'};
+  t.status=cycle[t.status]||'todo';
+  save();render();
+}
+function toggleSub(taskId,idx){
+  const t=tasks.find(t=>t.id===taskId);
+  if(t&&t.subtasks[idx]){t.subtasks[idx].done=!t.subtasks[idx].done;save();render();}
+}
+function deleteTask(id){
+  if(!confirm('Eliminare questa task?'))return;
+  tasks=tasks.filter(t=>t.id!==id);
+  save();render();
+}
+function deleteSub(taskId,idx){
+  const t=tasks.find(t=>t.id===taskId);
+  if(t){t.subtasks.splice(idx,1);save();render();}
+}
+function toggleSubList(id){subOpen[id]=!subOpen[id];render();}
+function setFilter(f,btn){
+  activeFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>{b.classList.remove('active');b.classList.remove('active-inCorso');});
+  if(f==='inCorso')btn.classList.add('active-inCorso');
+  else btn.classList.add('active');
+  render();
+}
+function addTask(sectionId){
+  const input=document.getElementById('new-task-input-'+sectionId);
+  const termSel=document.getElementById('new-task-term-'+sectionId);
+  const title=input.value.trim();
+  if(!title){input.focus();return;}
+  tasks.push({id:uid(),section:sectionId,title,priority:'',term:termSel.value,status:'todo',subtasks:[]});
+  input.value='';
+  save();render();
+  setTimeout(()=>document.getElementById('new-task-input-'+sectionId).focus(),50);
+}
+function addSubtask(taskId){
+  const input=document.getElementById('new-sub-'+taskId);
+  const text=input.value.trim();
+  if(!text){input.focus();return;}
+  const t=tasks.find(t=>t.id===taskId);
+  if(t)t.subtasks.push({text,done:false});
+  input.value='';
+  save();render();
+  setTimeout(()=>{const el=document.getElementById('new-sub-'+taskId);if(el)el.focus();},50);
+}
+function handleSubKey(e,taskId){if(e.key==='Enter')addSubtask(taskId);}
+function handleTaskKey(e,sectionId){if(e.key==='Enter')addTask(sectionId);}
+
+function filterTasks(list){
+  if(activeFilter==='all') return list;
+  if(activeFilter==='inCorso') return list.filter(t=>t.status==='inCorso');
+  if(activeFilter==='urgente') return list.filter(t=>t.priority==='urgente');
+  if(activeFilter==='short') return list.filter(t=>t.term==='short'||t.priority==='urgente');
+  if(activeFilter==='long') return list.filter(t=>t.term==='long');
+  return list.filter(t=>t.section===activeFilter);
+}
+
+const STATUS_ICON ={todo:'',inCorso:'▶',done:'✓'};
+const STATUS_HINT ={todo:'Clicca → In corso',inCorso:'Clicca → Completata',done:'Clicca → Da fare'};
+
+function render(){
+  const total   =tasks.length;
+  const inCorso =tasks.filter(t=>t.status==='inCorso').length;
+  const done    =tasks.filter(t=>t.status==='done').length;
+  const urgent  =tasks.filter(t=>t.priority==='urgente'&&t.status!=='done').length;
+  const remaining=tasks.filter(t=>t.status==='todo').length;
+  const pctDone =total?Math.round(done/total*100):0;
+  const pctCorso=total?Math.round(inCorso/total*100):0;
+
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-inCorso').textContent=inCorso;
+  document.getElementById('stat-done').textContent=done;
+  document.getElementById('stat-urgent').textContent=urgent;
+  document.getElementById('stat-remaining').textContent=remaining;
+  document.getElementById('progress-done').style.width=pctDone+'%';
+  document.getElementById('progress-inCorso').style.left=pctDone+'%';
+  document.getElementById('progress-inCorso').style.width=pctCorso+'%';
+  document.getElementById('progress-label').textContent=pctDone+'%';
+
+  const main=document.getElementById('main');
+  let html='';
+
+  SECTIONS.forEach(sec=>{
+    const secTasks=filterTasks(tasks.filter(t=>t.section===sec.id));
+    const showAdd=activeFilter==='all'||activeFilter===sec.id;
+    if(secTasks.length===0&&!showAdd)return;
+
+    const secDone=secTasks.filter(t=>t.status==='done').length;
+    const secCorso=secTasks.filter(t=>t.status==='inCorso').length;
+
+    html+=`<div class="section" id="sec-${sec.id}">
+      <div class="section-header">
+        <span class="section-icon">${sec.icon}</span>
+        <span class="section-title">${sec.label}</span>
+        <span class="section-meta">${secDone}/${secTasks.length} completate${secCorso>0?` · ${secCorso} in corso`:''}</span>
+      </div>`;
+
+    if(secTasks.length===0){
+      html+=`<div class="empty-state">Nessuna task per il filtro selezionato.</div>`;
+    } else {
+      secTasks.forEach(t=>{
+        const isOpen=!!subOpen[t.id];
+        const hasSub=t.subtasks&&t.subtasks.length>0;
+        const subDone=hasSub?t.subtasks.filter(s=>s.done).length:0;
+        const subTotal=hasSub?t.subtasks.length:0;
+        const status=t.status||'todo';
+
+        let badges='';
+        if(t.priority==='urgente') badges+=`<span class="badge badge-urgente">🔴 Urgente</span>`;
+        if(t.priority==='new')     badges+=`<span class="badge badge-new">✦ Suggerita</span>`;
+        if(t.term==='short'&&t.priority!=='urgente') badges+=`<span class="badge badge-short">Breve periodo</span>`;
+        if(t.term==='long')        badges+=`<span class="badge badge-long">Lungo periodo</span>`;
+        if(t.deadline)             badges+=`<span class="badge badge-deadline">📅 ${t.deadline}</span>`;
+
+        const inCorsoLabel=status==='inCorso'?`<span class="in-corso-label"><span class="pulse-dot"></span>In corso</span>`:'';
+
+        let subtasksHtml='';
+        if(isOpen){
+          subtasksHtml+=`<div class="subtasks-list open">`;
+          (t.subtasks||[]).forEach((s,i)=>{
+            subtasksHtml+=`<div class="subtask-item">
+              <div class="sub-checkbox ${s.done?'checked':''}" onclick="toggleSub('${t.id}',${i})"></div>
+              <span class="subtask-text ${s.done?'crossed':''}">${s.text}</span>
+              <button class="btn-delete" onclick="deleteSub('${t.id}',${i})" title="Rimuovi" style="margin-left:auto;width:22px;height:22px;font-size:12px;">✕</button>
+            </div>`;
+          });
+          subtasksHtml+=`<div class="add-subtask-row">
+            <input type="text" id="new-sub-${t.id}" placeholder="Aggiungi sotto-task…" onkeydown="handleSubKey(event,'${t.id}')">
+            <button class="btn-add-sub" onclick="addSubtask('${t.id}')">+ Aggiungi</button>
+          </div></div>`;
+        }
+
+        html+=`<div class="task-card ${status==='done'?'completed':''} ${status==='inCorso'?'in-corso':''}">
+          <div class="task-row">
+            <div class="task-checkbox" data-status="${status}" data-hint="${STATUS_HINT[status]}" onclick="cycleStatus('${t.id}')">${STATUS_ICON[status]}</div>
+            <div class="task-body">
+              <span class="task-title-text ${status==='done'?'crossed':status==='inCorso'?'in-corso-text':''}">${t.title}</span>${inCorsoLabel}
+            </div>
+            <div class="task-actions">
+              <button class="btn-delete" onclick="deleteTask('${t.id}')" title="Elimina task">✕</button>
+            </div>
+          </div>
+          ${badges?`<div class="task-badges">${badges}</div>`:''}
+          <div class="subtasks-toggle" onclick="toggleSubList('${t.id}')">
+            ${isOpen?'▲ Nascondi':'▼ '+(hasSub?`Mostra sotto-task (${subDone}/${subTotal})`:'Aggiungi sotto-task')}
+          </div>
+          ${subtasksHtml}
+        </div>`;
+      });
+    }
+
+    if(showAdd){
+      html+=`<div class="add-task-row">
+        <input type="text" id="new-task-input-${sec.id}" placeholder="Nuova task in ${sec.label}…" onkeydown="handleTaskKey(event,'${sec.id}')">
+        <select id="new-task-term-${sec.id}">
+          <option value="short">Breve periodo</option>
+          <option value="long">Lungo periodo</option>
+        </select>
+        <button class="btn-add" onclick="addTask('${sec.id}')">+ Aggiungi</button>
+      </div>`;
+    }
+    html+=`</div>`;
+  });
+
+  main.innerHTML=html;
+}
+
+loadTasks();
+</script>
+</body>
+</html>
